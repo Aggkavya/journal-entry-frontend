@@ -32,16 +32,20 @@ export async function deleteEntry(id: number): Promise<void> {
   await apiClient.delete<ApiResponse<void>>(`/journal/id/${id}`);
 }
 
-// GET /journal/id/{id}/pdf — download a single entry as a PDF file
 export async function downloadEntryPdf(id: number, title: string): Promise<void> {
   try {
     const res = await apiClient.get(`/journal/id/${id}/pdf`, { responseType: 'blob' });
-    const blob = new Blob([res.data], { type: 'application/pdf' });
+
+    // Ensure we have a Blob. If res.data is already a Blob (typical Axios behavior with responseType: 'blob'),
+    // we use it directly. Otherwise, wrap it to avoid double-wrapping issues.
+    const blob = res.data instanceof Blob ? res.data : new Blob([res.data], { type: 'application/pdf' });
+
     const url = window.URL.createObjectURL(blob);
     const safeTitle = title.trim().replace(/[^a-z0-9\-_]+/gi, '_').slice(0, 60) || 'journal_entry';
     const link = document.createElement('a');
     link.href = url;
     link.download = `${safeTitle}.pdf`;
+
     document.body.appendChild(link);
     link.click();
     link.remove();
@@ -56,6 +60,11 @@ export async function downloadEntryPdf(id: number, title: string): Promise<void>
         throw new Error(parsed.message || 'Could not generate PDF');
       } catch {
         throw new Error('Could not generate PDF');
+      }
+    } else if (data && typeof data === 'object') {
+      const parsed = data as any;
+      if (parsed.message) {
+        throw new Error(parsed.message);
       }
     }
     throw err;
